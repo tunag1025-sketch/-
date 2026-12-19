@@ -17,6 +17,7 @@ import { pickData, useStore } from "@/lib/store";
 import { clearLocalData, flush, type SyncStatus, syncNow, useSyncStatus } from "@/lib/sync";
 import { disablePush, enablePush, pushStatus, type PushStatus, pushSupport, sendTestPush } from "@/lib/push-client";
 import { checkSpeech, type SpeechCheck } from "@/lib/speech";
+import { widgetWordList } from "@/lib/widget-words";
 
 type Invite = {
   code: string;
@@ -42,6 +43,7 @@ function Settings() {
       {enabled && user && <Reminders />}
       {user?.role === "admin" && <Invites />}
       <Backup />
+      <WidgetWords />
       <SpeechCheckSection />
       <Link href="/onboarding" className="mx-auto flex w-fit items-center gap-1 text-[14px] font-medium text-ink-3">
         Utango 소개 다시 보기 <Icon name="chevron" className="size-4" />
@@ -455,6 +457,64 @@ function SpeechCheckSection() {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+/** Claude 앱의 폰 위젯에 넣을 단어장(단어·읽는 법·뜻·지금 기억 상태)을 복사한다. */
+function WidgetWords() {
+  const [result, setResult] = useState<{ text: string; count: number; copied: boolean } | null>(null);
+
+  function copy() {
+    const s = useStore.getState();
+    const list = widgetWordList(s.songs, s.order, s.cards, Date.now(), s.settings.dailyNew);
+    // 누른 순간에 복사해야 iPhone에서 막히지 않는다. 안 되면 글을 보여 주고 직접 복사하게 한다.
+    const done = (copied: boolean) => setResult({ ...list, copied });
+    if (!navigator.clipboard) return done(false);
+    navigator.clipboard.writeText(list.text).then(
+      () => done(true),
+      () => done(false),
+    );
+  }
+
+  return (
+    <section>
+      <SectionLabel>폰 위젯</SectionLabel>
+      <div className="card p-4">
+        <p className="text-[13px] leading-relaxed break-keep text-ink-3">
+          Claude 앱의 Utango 위젯에 내 단어장 단어를 넣어요. 복사한 뒤 위젯을 만든 Claude 대화에 붙여 넣어 보내 주세요.
+          지금 기억 상태(다음 복습 날짜·장기기억)도 같이 담겨요.
+        </p>
+        <button
+          type="button"
+          onClick={copy}
+          className="btn-ghost press mt-3 flex h-[52px] w-full items-center justify-center gap-1.5 text-[15px] font-semibold"
+        >
+          <Icon name={result?.copied ? "check" : "copy"} className="size-[18px]" /> 위젯용 단어장 복사하기
+        </button>
+        {result && (
+          <div className="mt-3 space-y-2" role="status">
+            <p className="text-[13px] leading-relaxed break-keep text-ink-2">
+              {result.count === 0
+                ? "단어장에 단어가 없어요. 노래를 추가하면 단어가 생겨요."
+                : result.copied
+                  ? `단어 ${result.count}개를 복사했어요. Claude 대화에 붙여 넣어 주세요.`
+                  : `단어 ${result.count}개예요. 아래 글을 길게 눌러 모두 선택해 복사해 주세요.`}
+            </p>
+            {!result.copied && result.count > 0 && (
+              <textarea
+                readOnly
+                value={result.text}
+                onFocus={(e) => e.currentTarget.select()}
+                className="input h-32 w-full resize-none p-3 font-mono text-[12px]"
+              />
+            )}
+          </div>
+        )}
+      </div>
+      <p className="mx-1 mt-2 text-[13px] leading-relaxed break-keep text-ink-3">
+        노래를 더 추가해 단어장이 바뀌면 다시 복사해 보내 주세요.
+      </p>
     </section>
   );
 }
