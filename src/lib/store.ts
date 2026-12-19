@@ -9,6 +9,7 @@ import { LEARNED_INTERVAL_DAYS, newCard, schedule } from "./srs";
 import { dayKey } from "./stats";
 import { DEFAULT_SETTINGS, explanationKey, mergeData, type Settings, type UserData } from "./data";
 import type { CardState, Grade, LineExplanation, Song } from "./types";
+import { applyWidgetMarks, type MarkResult, type WidgetMark } from "./widget-marks";
 
 type State = UserData & {
   seededDemo: boolean;
@@ -24,6 +25,8 @@ type State = UserData & {
   grade: (key: string, grade: Grade, opts?: { countNew?: boolean }) => void;
   /** 장기기억으로 옮기거나 다시 학습 목록으로 돌린다. */
   setLearned: (key: string, learned: boolean, opts?: { countNew?: boolean }) => void;
+  /** 폰 위젯에서 고른 답을 카드에 넣는다. inVocab은 단어장에 있는 단어 열쇠인지. */
+  applyWidgetMarks: (marks: WidgetMark[], inVocab: (key: string) => boolean) => MarkResult[];
   setExplanation: (key: string, explanation: LineExplanation) => void;
   setSettings: (patch: Partial<Settings>) => void;
   markDemoSeeded: () => void;
@@ -43,7 +46,7 @@ const STORE_VERSION = 2;
 
 export const useStore = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       songs: {},
       order: [],
       cards: {},
@@ -116,6 +119,12 @@ export const useStore = create<State>()(
             newLog: isNew ? { ...s.newLog, [day]: (s.newLog[day] ?? 0) + 1 } : s.newLog,
           };
         }),
+
+      applyWidgetMarks: (marks, inVocab) => {
+        const { results, ...logs } = applyWidgetMarks(get(), marks, inVocab);
+        if (results.some((r) => r.applied)) set(logs);
+        return results;
+      },
 
       setExplanation: (key, explanation) =>
         set((s) => ({ explanations: { ...s.explanations, [key]: explanation } })),

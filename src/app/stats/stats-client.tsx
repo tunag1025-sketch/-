@@ -88,11 +88,14 @@ const dateText = (ts: number) => {
 
 /** 앞으로 7일 동안 날마다 다시 볼 단어·문형 수 (세로 막대). 막대를 누르면 그날을 짚어 준다. */
 function Forecast({ cards, now }: { cards: Record<string, CardState>; now: number }) {
+  const songs = useStore((s) => s.songs);
+  const order = useStore((s) => s.order);
   // 한자 카드는 따로 학습하니 단어 학습에 나오는 단어·문형만 센다.
-  const days = useMemo(
-    () => reviewForecast(cards, now, 7, (k) => isWordKey(k) || k.startsWith("문법:")),
-    [cards, now],
-  );
+  // 단어는 단어장에 있는 것만: 위젯에서만 배운 단어는 노래에 나오기 전까지 학습에 나오지 않는다.
+  const days = useMemo(() => {
+    const words = new Set(uniqueVocab(songs, order).map(cardKey));
+    return reviewForecast(cards, now, 7, (k) => (isWordKey(k) ? words.has(k) : k.startsWith("문법:")));
+  }, [cards, now, songs, order]);
   const [picked, setPicked] = useState(0);
   const max = Math.max(1, ...days.map((d) => d.count));
   const sum = days.reduce((n, d) => n + d.count, 0);
